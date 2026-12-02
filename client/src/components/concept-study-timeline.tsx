@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface Phase {
+  /** Position in the sequence (1-based). Used for every number the visitor sees. */
   number: number;
   title: string;
   description: string;
@@ -15,7 +16,9 @@ interface ConceptStudyTimelineProps {
   title: string;
 }
 
-// Phase metadata for the Parthenon study
+// Phase metadata for the Parthenon study, keyed by the number in the image
+// file name (Phase-08_... -> 8). File numbers can skip (there is no Phase-07),
+// so they are only used to look up this text, never shown as the step number.
 const phaseMetadata: Record<number, { title: string; description: string }> = {
   1: {
     title: "Sun Position Diagrams",
@@ -56,14 +59,15 @@ export default function ConceptStudyTimeline({ images, title }: ConceptStudyTime
   // Parse phase numbers from image paths
   const phases: Phase[] = images.map((imagePath, index) => {
     const phaseMatch = imagePath.match(/Phase-(\d+)/);
-    const phaseNumber = phaseMatch ? parseInt(phaseMatch[1]) : index + 1;
-    const metadata = phaseMetadata[phaseNumber] || {
-      title: `Phase ${phaseNumber}`,
+    const fileNumber = phaseMatch ? parseInt(phaseMatch[1], 10) : index + 1;
+    const position = index + 1;
+    const metadata = phaseMetadata[fileNumber] || {
+      title: `Phase ${position}`,
       description: "Analysis phase"
     };
 
     return {
-      number: phaseNumber,
+      number: position,
       title: metadata.title,
       description: metadata.description,
       imagePath
