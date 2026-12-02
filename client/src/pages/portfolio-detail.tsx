@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ModelViewDialog } from "@/components/model-view-dialog";
-import ConceptStudyTimeline from "@/components/concept-study-timeline";
+import ConceptStudyStory from "@/components/concept-study-story";
 import { getQueryFn } from "@/lib/queryClient";
 import { analytics } from "@/lib/analytics";
 import type { PortfolioItem } from "@shared/schema";
@@ -157,8 +157,8 @@ export default function PortfolioDetail() {
         {!item.hasCustomLayout && (
           <div className="mb-16">
             {item.isConceptStudy && item.images && item.images.length > 1 ? (
-              /* Interactive Phase Timeline for Concept Studies */
-              <ConceptStudyTimeline images={item.images} title={item.title} />
+              /* Step-by-step scrolling story for concept studies */
+              <ConceptStudyStory images={item.images} title={item.title} />
             ) : (
               /* Standard Featured Image Display */
               <>
