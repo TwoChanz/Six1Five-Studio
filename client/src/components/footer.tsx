@@ -73,6 +73,7 @@ export default function Footer() {
             <h4 className="font-semibold mb-4">Explore</h4>
             <ul className="space-y-2 text-gray-400">
               <li><a href="/gallery" className="hover:text-white transition-colors">Portfolio</a></li>
+              <li><a href="/case-studies/smyrna-construction-record" className="hover:text-white transition-colors">Case Study</a></li>
               <li><a href="/blog" className="hover:text-white transition-colors">Blog</a></li>
               <li><a href="/faq" className="hover:text-white transition-colors">FAQ</a></li>
               <li><a href="/resources" className="hover:text-white transition-colors">Resources</a></li>
