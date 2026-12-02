@@ -17,6 +17,7 @@ const BlogPost = lazy(() => import("@/pages/blog-post"));
 const FAQ = lazy(() => import("@/pages/faq"));
 const Resources = lazy(() => import("@/pages/resources"));
 const Links = lazy(() => import("@/pages/links"));
+const CaseStudySmyrna = lazy(() => import("@/pages/case-study-smyrna"));
 const Admin = lazy(() => import("@/pages/admin"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
@@ -81,6 +82,13 @@ function Router() {
           <Suspense fallback={<div className="min-h-screen bg-[hsl(218,11%,15%)] flex items-center justify-center"><div className="text-white">Loading...</div></div>}>
             <ErrorBoundary>
               <Resources />
+            </ErrorBoundary>
+          </Suspense>
+        </Route>
+        <Route path="/case-studies/smyrna-construction-record">
+          <Suspense fallback={<div className="min-h-screen bg-[hsl(218,11%,15%)] flex items-center justify-center"><div className="text-white">Loading...</div></div>}>
+            <ErrorBoundary>
+              <CaseStudySmyrna />
             </ErrorBoundary>
           </Suspense>
         </Route>
