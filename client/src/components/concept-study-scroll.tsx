@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Maximize2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -20,41 +21,47 @@ const SCROLL_PER_STEP_VH = 70;
 
 /**
  * Share of each step's scroll that holds the step still before it starts
- * fading into the next one. The rest of the scroll is the crossfade.
+ * sliding to the next one. The rest of the scroll is the slide.
  */
-const HOLD_SHARE = 0.45;
+const HOLD_SHARE = 0.4;
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
-/** Smooth S-curve from 0 to 1, so fades start and end gently. */
+/** Smooth S-curve from 0 to 1, so slides start and end gently. */
 const smoothstep = (t: number) => {
   const x = clamp(t, 0, 1);
   return x * x * (3 - 2 * x);
 };
 
 /**
- * Turn a raw scroll position (0 = first step, steps-1 = last step) into how
- * visible each step is. Each step holds fully visible for a while, then
- * crossfades into the next.
+ * Turn a raw scroll position (0 = first step, steps-1 = last step) into the
+ * position the study shows. Each step holds still for a while, then eases
+ * into the next, so the drawings settle on each step instead of drifting.
  */
-function stepVisibility(position: number, stepCount: number): number[] {
+function easePosition(position: number, stepCount: number) {
   const segment = Math.min(Math.floor(position), stepCount - 1);
   const within = position - segment;
-  const fade = smoothstep((within - HOLD_SHARE / 2) / (1 - HOLD_SHARE));
+  const move =
+    segment === stepCount - 1 ? 0 : smoothstep((within - HOLD_SHARE / 2) / (1 - HOLD_SHARE));
+  return { segment, move, eased: segment + move };
+}
 
+/** How visible each step's text is: the current step fades into the next. */
+function textVisibility(segment: number, move: number, stepCount: number): number[] {
   return Array.from({ length: stepCount }, (_, index) => {
-    if (index === segment) return segment === stepCount - 1 ? 1 : 1 - fade;
-    if (index === segment + 1) return fade;
+    if (index === segment) return 1 - move;
+    if (index === segment + 1) return move;
     return 0;
   });
 }
 
 /** True when the visitor's device asks for less motion. */
 function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(() =>
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  const [reduced, setReduced] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
 
   useEffect(() => {
@@ -67,61 +74,11 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-type StageState = "done" | "active" | "upcoming";
-
-/** Whether a stage is behind, at or ahead of the current scroll position. */
-function stageState(index: number, position: number, activeIndex: number): StageState {
-  if (index === activeIndex) return "active";
-  return index < position ? "done" : "upcoming";
-}
-
-interface StageDotProps {
-  step: StudyStep;
-  state: StageState;
-  /** Set when a parent button already carries the label and click. */
-  decorative?: boolean;
-  onClick?: () => void;
-}
-
-/** Numbered circle on the timeline, coloured by how far the visitor has got. */
-function StageDot({ step, state, decorative = false, onClick }: StageDotProps) {
-  const className = cn(
-    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold transition-all duration-300",
-    state === "active" &&
-      "scale-110 border-white bg-gradient-to-br from-[hsl(24,95%,53%)] to-[hsl(199,89%,48%)] text-white shadow-lg shadow-[hsl(24,95%,53%)]/30",
-    state === "done" && "border-[hsl(199,89%,48%)] bg-gray-900 text-white",
-    state === "upcoming" && "border-gray-600 bg-gray-800 text-gray-400",
-  );
-
-  if (decorative) {
-    return (
-      <span aria-hidden="true" className={className}>
-        {step.number}
-      </span>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={`Go to step ${step.number}, ${step.title}`}
-      aria-current={state === "active" ? "step" : undefined}
-      className={cn(
-        className,
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(24,95%,53%)] focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900",
-      )}
-    >
-      {step.number}
-    </button>
-  );
-}
-
 /**
- * Concept study driven by page scroll. When the study reaches the top of the
- * screen it stays in place, and scrolling down moves through the steps one by
- * one: the drawing and its text crossfade and the timeline fills. Once the
- * last step is reached the page scrolls on as normal.
+ * Concept study in the timeline layout, driven by page scroll. When the study
+ * reaches the top of the screen it stays in place, and scrolling down slides
+ * the drawings from one step to the next while the timeline below fills in
+ * from left to right. Once the last step is reached the page scrolls on.
  *
  * Visitors who ask their device for reduced motion get the plain stacked
  * story instead.
@@ -135,7 +92,7 @@ export default function ConceptStudyScroll({ images, title }: ConceptStudyScroll
   const stickyRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<number | null>(null);
 
-  /** Scroll position through the study, from 0 (first step) to stepCount - 1. */
+  /** Raw scroll position through the study, from 0 (first step) to stepCount - 1. */
   const [position, setPosition] = useState(0);
   const [openStep, setOpenStep] = useState<StudyStep | null>(null);
 
@@ -187,7 +144,7 @@ export default function ConceptStudyScroll({ images, title }: ConceptStudyScroll
     const target =
       metrics.containerTopOnPage -
       metrics.stickyTop +
-      (index / Math.max(1, stepCount - 1)) * metrics.travel;
+      (clamp(index, 0, stepCount - 1) / Math.max(1, stepCount - 1)) * metrics.travel;
     window.scrollTo({ top: target, behavior: "smooth" });
   };
 
@@ -195,10 +152,11 @@ export default function ConceptStudyScroll({ images, title }: ConceptStudyScroll
     return <ConceptStudyStory images={images} title={title} />;
   }
 
-  const visibility = stepVisibility(position, stepCount);
-  const activeIndex = clamp(Math.round(position), 0, stepCount - 1);
+  const { segment, move, eased } = easePosition(position, stepCount);
+  const visibility = textVisibility(segment, move, stepCount);
+  const activeIndex = move < 0.5 ? segment : segment + 1;
   const activeStep = steps[activeIndex];
-  const fillPercent = (position / (stepCount - 1)) * 100;
+  const fillPercent = (eased / (stepCount - 1)) * 100;
 
   return (
     <div
@@ -214,127 +172,147 @@ export default function ConceptStudyScroll({ images, title }: ConceptStudyScroll
           "top-20 h-[calc(100svh-5rem)] sm:top-24 sm:h-[calc(100svh-6rem)] md:top-28 md:h-[calc(100svh-7rem)]",
         )}
       >
-        <div className="grid gap-4 py-4 lg:grid-cols-12 lg:gap-8 lg:items-center">
-          {/* Drawings, stacked and crossfaded by scroll */}
-          <div className="order-1 lg:order-2 lg:col-span-8">
-            <button
-              type="button"
-              onClick={() => setOpenStep(activeStep)}
-              className="group relative block w-full aspect-[16/10] max-h-[52svh] lg:max-h-[72svh] overflow-hidden rounded-xl border border-gray-700 bg-white shadow-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(24,95%,53%)]"
-              aria-label={`Open step ${activeStep.number}, ${activeStep.title}, full screen`}
+        <div className="mx-auto w-full max-w-5xl space-y-4 sm:space-y-6">
+          {/* Drawings on a strip that slides left to right as you scroll */}
+          <div className="relative h-[34svh] sm:h-[42svh] lg:h-[46svh] overflow-hidden rounded-xl bg-gray-900 shadow-2xl">
+            <div
+              className="flex h-full will-change-transform"
+              style={{ transform: `translate3d(${-eased * 100}%, 0, 0)` }}
             >
               {steps.map((step, index) => (
-                <img
+                <button
                   key={step.imagePath}
-                  src={step.imagePath}
-                  alt={index === activeIndex ? `${title} - ${step.title}` : ""}
+                  type="button"
+                  tabIndex={index === activeIndex ? 0 : -1}
                   aria-hidden={index !== activeIndex}
-                  loading={index < 2 ? "eager" : "lazy"}
-                  decoding="async"
-                  className="absolute inset-0 h-full w-full object-contain will-change-[opacity,transform]"
-                  style={{
-                    opacity: visibility[index],
-                    transform: `scale(${1.04 - 0.04 * visibility[index]})`,
-                  }}
-                />
+                  onClick={() => setOpenStep(step)}
+                  className="group relative h-full w-full shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(24,95%,53%)]"
+                  aria-label={`Open step ${step.number}, ${step.title}, full screen`}
+                >
+                  <img
+                    src={step.imagePath}
+                    alt={`${title} - ${step.title}`}
+                    loading={index < 2 ? "eager" : "lazy"}
+                    decoding="async"
+                    className="h-full w-full object-contain"
+                  />
+                  <span className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-lg bg-black/70 px-3 py-1.5 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    View full size
+                  </span>
+                </button>
               ))}
-              <span className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-lg bg-black/70 px-3 py-1.5 text-xs font-medium text-white opacity-90 transition-opacity group-hover:opacity-100">
-                <Maximize2 className="h-3.5 w-3.5" />
-                View full size
+            </div>
+
+            {/* Previous and next arrows: scroll the page one step */}
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-between px-2 sm:px-4">
+              <Button
+                type="button"
+                onClick={() => goToStep(activeIndex - 1)}
+                disabled={activeIndex === 0}
+                className="pointer-events-auto bg-black/50 text-white hover:bg-black/70 disabled:opacity-30"
+                size="icon"
+                aria-label="Previous step"
+              >
+                <ChevronLeft className="h-6 w-6" />
+              </Button>
+              <Button
+                type="button"
+                onClick={() => goToStep(activeIndex + 1)}
+                disabled={activeIndex === stepCount - 1}
+                className="pointer-events-auto bg-black/50 text-white hover:bg-black/70 disabled:opacity-30"
+                size="icon"
+                aria-label="Next step"
+              >
+                <ChevronRight className="h-6 w-6" />
+              </Button>
+            </div>
+
+            {/* Step counter */}
+            <div className="absolute right-3 top-3 rounded-lg bg-black/70 px-3 py-1.5 backdrop-blur-sm sm:right-4 sm:top-4 sm:px-4 sm:py-2">
+              <span className="text-sm font-semibold text-white sm:text-base">
+                Step {activeStep.number} of {stepCount}
               </span>
-            </button>
+            </div>
           </div>
 
-          {/* Step text and timeline */}
-          <div className="order-2 lg:order-1 lg:col-span-4">
-            {/* Text, crossfaded with the drawings */}
-            <div className="relative min-h-[9.5rem] sm:min-h-[8rem] lg:min-h-[12.5rem]" aria-live="polite">
+          {/* Step info: number, title and text, faded between steps */}
+          <div className="rounded-xl border border-gray-700 bg-gray-800/50 p-4 backdrop-blur-sm sm:p-6">
+            <div className="relative min-h-[9rem] sm:min-h-[7.5rem] lg:min-h-[6rem]" aria-live="polite">
               {steps.map((step, index) => (
                 <div
                   key={step.imagePath}
                   aria-hidden={index !== activeIndex}
-                  className="absolute inset-0"
-                  style={{
-                    opacity: visibility[index],
-                    transform: `translateY(${(1 - visibility[index]) * (index > position ? 12 : -12)}px)`,
-                  }}
+                  className="absolute inset-0 flex items-start gap-3 sm:gap-4"
+                  style={{ opacity: visibility[index] }}
                 >
-                  <p className="text-sm font-semibold uppercase tracking-wide text-[hsl(199,89%,48%)]">
-                    Step {step.number} of {stepCount}
-                  </p>
-                  <h3 className="mt-1 text-xl sm:text-2xl lg:text-3xl font-bold text-white">
-                    {step.title}
-                  </h3>
-                  <p className="mt-2 text-sm sm:text-base text-gray-300 leading-relaxed">
-                    {step.description}
-                  </p>
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[hsl(24,95%,53%)] to-[hsl(199,89%,48%)] sm:h-12 sm:w-12">
+                    <span className="text-base font-bold text-white sm:text-lg">{step.number}</span>
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="mb-1 text-lg font-bold text-white sm:mb-2 sm:text-2xl">{step.title}</h3>
+                    <p className="text-sm leading-relaxed text-gray-300 sm:text-base">{step.description}</p>
+                  </div>
                 </div>
               ))}
             </div>
-
-            {/* Timeline: fills as you scroll, lights up each stage, tap one to jump to it */}
-            <nav aria-label="Steps in this study" className="mt-4 lg:mt-6">
-              {/* Phones and tablets: a row of numbered stages */}
-              <div className="relative lg:hidden">
-                <div className="absolute left-4 right-4 top-1/2 h-1 -translate-y-1/2 rounded-full bg-gray-700">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[hsl(24,95%,53%)] to-[hsl(199,89%,48%)]"
-                    style={{ width: `${fillPercent}%` }}
-                  />
-                </div>
-                <ol className="relative flex items-center justify-between">
-                  {steps.map((step, index) => (
-                    <li key={step.imagePath}>
-                      <StageDot
-                        step={step}
-                        state={stageState(index, position, activeIndex)}
-                        onClick={() => goToStep(index)}
-                      />
-                    </li>
-                  ))}
-                </ol>
-              </div>
-
-              {/* Desktop: a vertical timeline with every stage named */}
-              <div className="relative hidden lg:block">
-                <div className="absolute left-4 top-4 bottom-4 w-1 -translate-x-1/2 rounded-full bg-gray-700">
-                  <div
-                    className="w-full rounded-full bg-gradient-to-b from-[hsl(24,95%,53%)] to-[hsl(199,89%,48%)]"
-                    style={{ height: `${fillPercent}%` }}
-                  />
-                </div>
-                <ol className="relative space-y-2">
-                  {steps.map((step, index) => {
-                    const state = stageState(index, position, activeIndex);
-                    return (
-                      <li key={step.imagePath}>
-                        <button
-                          type="button"
-                          onClick={() => goToStep(index)}
-                          aria-current={state === "active" ? "step" : undefined}
-                          className="group flex w-full items-center gap-3 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(24,95%,53%)]"
-                        >
-                          <StageDot step={step} state={state} decorative />
-                          <span
-                            className={cn(
-                              "text-sm transition-all duration-300",
-                              state === "active"
-                                ? "translate-x-1 font-semibold text-white"
-                                : state === "done"
-                                ? "text-gray-300 group-hover:text-white"
-                                : "text-gray-500 group-hover:text-gray-300",
-                            )}
-                          >
-                            {step.title}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            </nav>
           </div>
+
+          {/* Timeline: fills from left to right as you scroll, tap a stage to jump to it */}
+          <nav aria-label="Steps in this study" className="relative px-1">
+            <div className="absolute left-5 right-5 top-1/2 h-1 -translate-y-1/2 rounded-full bg-gray-700 sm:left-7 sm:right-7">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[hsl(24,95%,53%)] to-[hsl(199,89%,48%)]"
+                style={{ width: `${fillPercent}%` }}
+              />
+            </div>
+            <ol className="relative flex items-center justify-between">
+              {steps.map((step, index) => {
+                const isActive = index === activeIndex;
+                const isDone = index < activeIndex;
+                return (
+                  <li key={step.imagePath}>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(index)}
+                      aria-label={`Go to step ${step.number}, ${step.title}`}
+                      aria-current={isActive ? "step" : undefined}
+                      className="group relative rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(24,95%,53%)] focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
+                    >
+                      <span
+                        className={cn(
+                          "flex h-9 w-9 items-center justify-center rounded-full border-4 font-bold transition-all duration-300 sm:h-12 sm:w-12",
+                          isActive
+                            ? "scale-110 border-white bg-gradient-to-br from-[hsl(24,95%,53%)] to-[hsl(199,89%,48%)] shadow-lg shadow-[hsl(24,95%,53%)]/50"
+                            : isDone
+                            ? "border-gray-500 bg-gray-600 group-hover:scale-105"
+                            : "border-gray-600 bg-gray-800 group-hover:scale-105",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "text-xs sm:text-sm",
+                            isActive || isDone ? "text-white" : "text-gray-400",
+                          )}
+                        >
+                          {step.number}
+                        </span>
+                      </span>
+
+                      {/* Stage name on hover */}
+                      <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-black/90 px-3 py-1.5 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 sm:block">
+                        {step.title}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+
+          <p className="hidden text-center text-sm text-gray-500 sm:block">
+            Keep scrolling to move through the study, or tap a stage to jump to it.
+          </p>
         </div>
       </div>
 
