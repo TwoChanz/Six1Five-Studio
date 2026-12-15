@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ModelViewDialog } from "@/components/model-view-dialog";
-import ConceptStudyStory from "@/components/concept-study-story";
+import ConceptStudyScroll from "@/components/concept-study-scroll";
 import { getQueryFn } from "@/lib/queryClient";
 import { analytics } from "@/lib/analytics";
 import type { PortfolioItem } from "@shared/schema";
@@ -158,7 +158,7 @@ export default function PortfolioDetail() {
           <div className="mb-16">
             {item.isConceptStudy && item.images && item.images.length > 1 ? (
               /* Step-by-step scrolling story for concept studies */
-              <ConceptStudyStory images={item.images} title={item.title} />
+              <ConceptStudyScroll images={item.images} title={item.title} />
             ) : (
               /* Standard Featured Image Display */
               <>
