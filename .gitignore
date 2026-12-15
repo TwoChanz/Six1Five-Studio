@@ -7,8 +7,8 @@ vite.config.ts.*
 
 # Environment variables
 .env
-.env.local
-.env.vercel
+.env.*
+!.env.example
 
 # Local SQLite database
 local.db
