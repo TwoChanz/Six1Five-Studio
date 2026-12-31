@@ -16,6 +16,8 @@ const Blog = lazy(() => import("@/pages/blog"));
 const BlogPost = lazy(() => import("@/pages/blog-post"));
 const FAQ = lazy(() => import("@/pages/faq"));
 const Resources = lazy(() => import("@/pages/resources"));
+const GuideDeliverableFormats = lazy(() => import("@/pages/guide-deliverable-formats"));
+const GuideUnderstandingOrthomosaics = lazy(() => import("@/pages/guide-understanding-orthomosaics"));
 const Links = lazy(() => import("@/pages/links"));
 const CaseStudySmyrna = lazy(() => import("@/pages/case-study-smyrna"));
 const Admin = lazy(() => import("@/pages/admin"));
@@ -82,6 +84,20 @@ function Router() {
           <Suspense fallback={<div className="min-h-screen bg-[hsl(218,11%,15%)] flex items-center justify-center"><div className="text-white">Loading...</div></div>}>
             <ErrorBoundary>
               <Resources />
+            </ErrorBoundary>
+          </Suspense>
+        </Route>
+        <Route path="/resources/deliverable-formats">
+          <Suspense fallback={<div className="min-h-screen bg-[hsl(218,11%,15%)] flex items-center justify-center"><div className="text-white">Loading...</div></div>}>
+            <ErrorBoundary>
+              <GuideDeliverableFormats />
+            </ErrorBoundary>
+          </Suspense>
+        </Route>
+        <Route path="/resources/understanding-orthomosaics">
+          <Suspense fallback={<div className="min-h-screen bg-[hsl(218,11%,15%)] flex items-center justify-center"><div className="text-white">Loading...</div></div>}>
+            <ErrorBoundary>
+              <GuideUnderstandingOrthomosaics />
             </ErrorBoundary>
           </Suspense>
         </Route>
