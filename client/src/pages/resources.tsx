@@ -44,15 +44,17 @@ export default function Resources() {
       items: [
         {
           title: "Reality Capture Buyer's Guide",
-          description: "Everything you need to know before hiring a reality capture service provider.",
+          description: "How to pick the right capture, read a quote, and check a provider. Includes a scorecard for comparing three.",
           type: "PDF Guide",
-          status: "Coming Soon"
+          link: "/downloads/six1five-reality-capture-buyers-guide.pdf",
+          downloadable: true
         },
         {
           title: "Drone Mapping Project Checklist",
-          description: "Essential checklist for planning and executing successful drone mapping projects.",
+          description: "Three pages of boxes to tick, from the first idea to files you can use, with FAA lead times.",
           type: "PDF Checklist",
-          status: "Coming Soon"
+          link: "/downloads/six1five-drone-mapping-checklist.pdf",
+          downloadable: true
         },
         {
           title: "LiDAR vs Photogrammetry Comparison",
@@ -111,9 +113,19 @@ export default function Resources() {
       items: [
         {
           title: "Common Deliverable Formats",
-          description: "Orthomosaics, Point Clouds, 3D Models - Learn about standard output formats.",
-          type: "Info Page",
-          status: "Coming Soon"
+          description: "Orthomosaics, point clouds, 3D models and more: what each file is, what opens it, and what to ask for.",
+          type: "Guide",
+          link: "/resources/deliverable-formats",
+          internal: true,
+          actionLabel: "Read Guide"
+        },
+        {
+          title: "Understanding Orthomosaics",
+          description: "How to read and measure a drone map, with pictures from a real site.",
+          type: "Illustrated Guide",
+          link: "/resources/understanding-orthomosaics",
+          internal: true,
+          actionLabel: "Read Guide"
         },
         {
           title: "Accuracy & Resolution Guide",
@@ -145,12 +157,6 @@ export default function Resources() {
           status: "Coming Soon",
           // Hidden until it is built; set to false (or remove) to show it again.
           hidden: true
-        },
-        {
-          title: "Understanding Orthomosaics",
-          description: "How to use and measure from georeferenced orthomosaic imagery.",
-          type: "Video Tutorial",
-          status: "Coming Soon"
         },
         {
           title: "3D Model Viewer Tutorial",
@@ -252,7 +258,7 @@ export default function Resources() {
                                     variant="outline"
                                     className="border-gray-600 hover:border-[hsl(280,70%,60%)] hover:text-[hsl(280,70%,60%)]"
                                   >
-                                    Explore Study
+                                    {'actionLabel' in item && item.actionLabel ? item.actionLabel : "Explore Study"}
                                   </Button>
                                 </Link>
                               ) : (
